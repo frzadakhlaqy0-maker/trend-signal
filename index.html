@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Trend Signal</title>
+<style>
+body{margin:0;background:#101827;color:#eef2ff;font-family:Tahoma,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:20px}
+header,.panel{background:#1b2940;border:1px solid #34445f;border-radius:16px;padding:16px;margin:12px 0}
+h1{margin:0 0 8px;color:#71d6c2}select,button{padding:12px;border-radius:10px;border:0;margin:5px;font:inherit}
+button{background:#71d6c2;color:#102030} .muted{color:#b7c3d8;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#status{color:#ffd479}li{padding:7px}
+</style>
+</head>
+<body><main>
+<header><h1>Trend Signal</h1><div class="muted">نمایش آموزشی اطلاعات بازار؛ بدون اجرای معامله</div></header>
+<section class="panel">
+<div class="row">
+<label>صرافی <select id="exchange"><option value="nobitex">نوبیتکس</option><option value="wallex">والکس</option></select></label>
+<label>بازه <select id="quote"><option value="all">همه بازارها</option><option value="rls">تومان</option><option value="usdt">تتر</option></select></label>
+<button id="refresh">به‌روزرسانی</button>
+</div><p id="status">برای دریافت اطلاعات عمومی بازار، به‌روزرسانی را بزنید.</p>
+</section>
+<section class="panel"><h3>بیشترین تغییرات مثبت ۲۴ ساعته</h3><ol id="up"></ol></section>
+<section class="panel"><h3>بیشترین تغییرات منفی ۲۴ ساعته</h3><ol id="down"></ol></section>
+<section class="panel"><h3>یادآوری</h3><p class="muted">این نسخه صرفاً برای مشاهده داده‌های عمومی و یادگیری شاخص‌های بازار است. شاخص‌ها سیگنال قطعی نیستند و نباید مبنای تصمیم مالی قرار گیرند. هیچ کلید خصوصی یا اطلاعات ورود صرافی وارد نکنید.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){
+ const ex=$('exchange').value, quote=$('quote').value;
+ $('status').textContent='در حال دریافت داده‌های عمومی...';
+ $('up').innerHTML=''; $('down').innerHTML='';
+ try{
+  let url=ex==='nobitex'?'https://apiv2.nobitex.ir/market/stats':'https://api.wallex.ir/v1/markets';
+  const r=await fetch(url); if(!r.ok) throw Error('HTTP '+r.status);
+  const j=await r.json(); let rows=[];
+  if(ex==='nobitex'){
+   const src=j.stats||{};
+   rows=Object.entries(src).map(([symbol,v])=>({symbol,change:Number(v.dayChange??v.change??0)}));
+  }else{
+   const src=j.result?.symbols||j.result?.markets||j.result||{};
+   rows=(Array.isArray(src)?src:Object.values(src)).map(v=>({symbol:v.symbol||v.baseAsset||'—',change:Number(v.change24h??v.priceChangePercent??v.stats?.change24h??0)}));
+  }
+  if(quote!=='all') rows=rows.filter(x=>quote==='usdt'?/USDT/i.test(x.symbol):/IRT|RLS|TMN/i.test(x.symbol));
+  rows=rows.filter(x=>Number.isFinite(x.change)).sort((a,b)=>b.change-a.change);
+  const add=(id,list)=>$(id).innerHTML=list.slice(0,5).map(x=>`<li>${x.symbol} — ${x.change.toFixed(2)}٪</li>`).join('')||'<li>داده‌ای موجود نیست</li>';
+  add('up',rows); add('down',[...rows].reverse());
+  $('status').textContent='داده دریافت شد؛ زمان: '+new Date().toLocaleTimeString('fa-IR');
+ }catch(e){$('status').textContent='اتصال برقرار نشد. ممکن است API یا محدودیت CORS مانع دریافت داده شده باشد. جزئیات: '+e.message}
+}
+$('refresh').addEventListener('click',load);
+$('exchange').addEventListener('change',load);
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
